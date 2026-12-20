@@ -5,7 +5,12 @@ import dynamic from "next/dynamic";
 import AdminQueue from "./admin-queue";
 import AdminNavigation, { PortalNavigation, adminSections } from "./admin-navigation";
 import { AdminEditFields, OutreachFields } from "./admin-item-fields";
-import { CardPreview, defaultCard } from "./id-card";
+import {
+  CardPreview,
+  defaultCard,
+  formatCardFieldValue,
+  normalizeCardDesign,
+} from "./id-card";
 import PhotoUpload from "./photo-upload";
 import { csvRows } from "./admin-client";
 import { supabaseProjectUrl } from "../../lib/supabase-url";
@@ -327,7 +332,7 @@ export default function Home() {
     if (!db || !profile?.id || profile.role !== "student") return;
     let active = true;
     db.rpc("portal_card_design").then(({ data }) => {
-      if (active && data) setCardDesign({ ...defaultCard, ...data });
+      if (active && data) setCardDesign(normalizeCardDesign(data));
     });
     return () => {
       active = false;
@@ -929,6 +934,8 @@ export default function Home() {
               <div className="student-detail-facts">
                 <span><small>Portal</small><strong>Student</strong></span>
                 <span><small>Admission number</small><strong>{profile?.member_number || "Not added yet"}</strong></span>
+                {profile?.batch && <span><small>Batch</small><strong>{profile.batch}</strong></span>}
+                {profile?.class_union && <span><small>Class union</small><strong>{profile.class_union}</strong></span>}
                 {profile?.username && <span><small>Username</small><strong>{profile.username}</strong></span>}
               </div>
             </div>
@@ -1003,7 +1010,7 @@ export default function Home() {
               ))}
             {adminSection === "website" && db && <PageVisibility db={db} onNotify={showToast} />}
             {adminSection === "website" && db && <PublicTextEditor db={db} onNotify={showToast} />}
-            {adminSection === "cards" && <CardDesigner db={db} />}
+            {adminSection === "cards" && <CardDesigner db={db} onNotify={showToast} />}
           </div>
         ) : role === "printer" && portalSection === "billing" ? (
           <PrinterBilling db={db} />
@@ -1050,15 +1057,79 @@ export default function Home() {
           </div>
         ) : role === "student" && portalSection === "membership" ? (
           <section key="membership" className="panel portal-membership-view" id="student-membership">
-            <div className="portal-card-heading"><div><h2>Digital membership</h2><p>Your student membership card.</p></div><span className="portal-action-icon"><IdCard size={18} /></span></div>
-            <CardPreview
-              profile={{
+            <div className="portal-card-heading">
+              <div>
+                <h2>Digital membership</h2>
+                <p>Your student membership card and registered details.</p>
+              </div>
+              <button
+                type="button"
+                className="secondary"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  try {
+                    const { downloadCards } = await import("./admin-pdf");
+                    const cardProfile = {
+                      display_name: name,
+                      member_number: profile?.member_number || (!db ? "NUS-0247" : "Student"),
+                      father_name: profile?.father_name || "",
+                      address: profile?.address || "",
+                      date_of_birth: profile?.date_of_birth || "",
+                      phone: profile?.phone || "",
+                      batch: profile?.batch || "",
+                      class_union: profile?.class_union || "",
+                      photo_url: profile?.photo_url,
+                    };
+                    await downloadCards(cardDesign, [cardProfile], "my-nusha-id-card.pdf");
+                    showToast("Membership ID card PDF downloaded.", "success");
+                  } catch (err) {
+                    console.error("[Student Card PDF Failed]", err);
+                    showToast("Could not download ID card PDF.", "error");
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                <ArrowDownToLine size={16} /> Download ID card
+              </button>
+            </div>
+            {(() => {
+              const studentProfile = {
                 display_name: name,
-                member_number: profile?.member_number || (!db ? "NUS–0247" : "Student"),
+                member_number: profile?.member_number || (!db ? "NUS-0247" : "Student"),
+                father_name: profile?.father_name || (!db ? "Abdul Rahman" : ""),
+                address: profile?.address || (!db ? "Pattambi, Palakkad" : ""),
+                date_of_birth: profile?.date_of_birth || (!db ? "2006-05-14" : ""),
+                phone: profile?.phone || (!db ? "+91 98765 43210" : ""),
+                batch: profile?.batch || (!db ? "2024–2027" : ""),
+                class_union: profile?.class_union || (!db ? "Semester 4" : ""),
                 photo_url: profile?.photo_url,
-              }}
-              design={cardDesign}
-            />
+              };
+              const membershipRows = [
+                ["Admission number", studentProfile.member_number],
+                ["Name", studentProfile.display_name],
+                ["Father's name", studentProfile.father_name],
+                ["Birth date", formatCardFieldValue(studentProfile, "date_of_birth")],
+                ["Phone number", studentProfile.phone],
+                ["Batch", studentProfile.batch],
+                ["Class union", studentProfile.class_union],
+                ["Address", studentProfile.address],
+              ];
+              return (
+                <>
+                  <CardPreview profile={studentProfile} design={cardDesign} />
+                  <div className="student-membership-grid">
+                    {membershipRows.map(([label, value]) => (
+                      <div className="student-membership-item" key={label}>
+                        <small>{label}</small>
+                        <strong>{value || "Not added yet"}</strong>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              );
+            })()}
           </section>
         ) : (
           <section key={portalSection} className="work" id="portal-work" aria-labelledby="work-title">

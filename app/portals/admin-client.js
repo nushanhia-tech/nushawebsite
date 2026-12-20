@@ -46,12 +46,14 @@ export async function csvRows(file, columns, maxRows = 250) {
     skipEmptyLines: "greedy",
   });
   const rows = result.data.slice(1);
+  const allowed = Array.isArray(columns) ? columns : [columns];
+  const expectedCols = result.data[0]?.length;
   if (
     result.errors.length ||
     rows.length < 1 ||
     rows.length > maxRows ||
-    result.data[0]?.length !== columns ||
-    rows.some((row) => row.length !== columns)
+    !allowed.includes(expectedCols) ||
+    rows.some((row) => row.length !== expectedCols)
   ) {
     throw new Error(
       "Check the CSV header, column count, and maximum of " +

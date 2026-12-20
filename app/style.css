@@ -1857,8 +1857,80 @@ form .secondary {
   container-type: inline-size;
 }
 .id-card-photo,
-.id-card-copy {
+.id-card-copy,
+.id-card-header,
+.id-card-logo,
+.id-card-details-list,
+.id-card-signature {
   position: absolute;
+}
+.id-card-header {
+  top: 0;
+  left: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 0 12%;
+}
+.id-card-header-copy {
+  display: grid;
+  gap: 1px;
+  line-height: 1.1;
+}
+.id-card-header-copy span {
+  opacity: 0.9;
+  letter-spacing: 0.06em;
+  font-weight: 600;
+}
+.id-card-logo {
+  object-fit: contain;
+  z-index: 2;
+}
+.id-card-details-list {
+  display: grid;
+  line-height: 1.25;
+  overflow: hidden;
+}
+.id-card-details-list span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.id-card-signature {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  line-height: 1.1;
+}
+.id-card-signature img {
+  object-fit: contain;
+}
+.student-membership-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+.student-membership-item {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f8fafc;
+  display: grid;
+  gap: 4px;
+}
+.student-membership-item small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.student-membership-item strong {
+  font-size: 14px;
+  word-break: break-word;
+}
+.admin-card-fields-editor {
+  display: grid;
+  gap: 8px;
 }
 .id-card-photo {
   display: grid;

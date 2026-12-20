@@ -12,6 +12,71 @@ const labels = {
   printer: "Printer",
 };
 
+function StudentFields({ account = {} }) {
+  return (
+    <>
+      <label>
+        Admission number
+        <input
+          name="memberNumber"
+          defaultValue={account.member_number || ""}
+          maxLength={80}
+        />
+      </label>
+      <label>
+        Father&apos;s name
+        <input
+          name="fatherName"
+          defaultValue={account.father_name || ""}
+          maxLength={120}
+        />
+      </label>
+      <label>
+        Address
+        <textarea
+          name="address"
+          defaultValue={account.address || ""}
+          maxLength={400}
+          rows={2}
+        />
+      </label>
+      <label>
+        Birth date
+        <input
+          name="dateOfBirth"
+          type="date"
+          defaultValue={account.date_of_birth || ""}
+        />
+      </label>
+      <label>
+        Phone number
+        <input
+          name="phone"
+          type="tel"
+          defaultValue={account.phone || ""}
+          maxLength={30}
+        />
+      </label>
+      <label>
+        Batch
+        <input
+          name="batch"
+          defaultValue={account.batch || ""}
+          maxLength={80}
+        />
+      </label>
+      <label>
+        Class union
+        <input
+          name="classUnion"
+          defaultValue={account.class_union || ""}
+          maxLength={80}
+        />
+      </label>
+    </>
+  );
+}
+
 export default function Accounts({ db, activeId, onNotify }) {
   const [role, setRole] = useState("student");
   const [notice, setNotice] = useState("");
@@ -79,12 +144,22 @@ export default function Accounts({ db, activeId, onNotify }) {
     const form = event.currentTarget;
     const file = new FormData(form).get("csv");
     run(async () => {
-      const rows = await csvRows(file, 3);
+      const rows = await csvRows(file, [3, 9]);
       const failures = [];
       let count = 0;
       for (const [
         index,
-        [displayName, admission, password],
+        [
+          displayName,
+          admission,
+          password,
+          fatherName = "",
+          address = "",
+          dateOfBirth = "",
+          phone = "",
+          batch = "",
+          classUnion = "",
+        ],
       ] of rows.entries()) {
         try {
           await adminAccountRequest(db, "POST", {
@@ -93,6 +168,12 @@ export default function Accounts({ db, activeId, onNotify }) {
             memberNumber: admission,
             username: admission,
             password,
+            fatherName,
+            address,
+            dateOfBirth,
+            phone,
+            batch,
+            classUnion,
           });
           count++;
         } catch (error) {
@@ -180,12 +261,7 @@ export default function Accounts({ db, activeId, onNotify }) {
             />
             <small>Use 2–40 letters, numbers, dots, underscores or hyphens; no spaces or email address.</small>
           </label>
-          {role === "student" && (
-            <label>
-              Admission number
-              <input name="memberNumber" maxLength={80} />
-            </label>
-          )}
+          {role === "student" && <StudentFields />}
           {role !== "admin" && (
             <label>
               <PhotoUpload db={db} name="photoUrl" label={`${labels[role]} photo`} />
@@ -211,8 +287,9 @@ export default function Accounts({ db, activeId, onNotify }) {
         <summary>Bulk import student accounts</summary>
         <form onSubmit={importStudents}>
           <p>
-            CSV columns in order: Name, Admission number, Password. Include a
-            header row.
+            CSV columns in order: Name, Admission number, Password (or 9 columns:
+            Name, Admission number, Password, Father name, Address, Birth date
+            YYYY-MM-DD, Phone number, Batch, Class union). Include a header row.
           </p>
           <label>
             Student CSV
@@ -294,16 +371,7 @@ export default function Accounts({ db, activeId, onNotify }) {
                     maxLength={120}
                   />
                 </label>
-                {account.role === "student" && (
-                  <label>
-                    Admission number
-                    <input
-                      name="memberNumber"
-                      defaultValue={account.member_number || ""}
-                      maxLength={80}
-                    />
-                  </label>
-                )}
+                {account.role === "student" && <StudentFields account={account} />}
                 <label>
                   <PhotoUpload
                     db={db}
