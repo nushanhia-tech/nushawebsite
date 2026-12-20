@@ -11,6 +11,7 @@ import {
   formatCardFieldValue,
   normalizeCardDesign,
 } from "./id-card";
+import { MemberQrCode } from "./qr-tools";
 import PhotoUpload from "./photo-upload";
 import { csvRows } from "./admin-client";
 import { supabaseProjectUrl } from "../../lib/supabase-url";
@@ -33,6 +34,12 @@ const CardDesigner = dynamic(() => import("./card-designer"), {
 });
 const ProgrammeStandings = dynamic(() => import("./programme-standings"), {
   loading: () => <p role="status">Loading programme results…</p>,
+});
+const ConductProgramme = dynamic(() => import("./conduct-programme"), {
+  loading: () => <p role="status">Loading programme tools…</p>,
+});
+const AttendanceReport = dynamic(() => import("./attendance-report"), {
+  loading: () => <p role="status">Loading attendance report…</p>,
 });
 import { createClient } from "@supabase/supabase-js";
 import {
@@ -153,6 +160,7 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [assessment, setAssessment] = useState(null);
   const [assessmentOwners, setAssessmentOwners] = useState([]);
+  const [studentAttendance, setStudentAttendance] = useState([]);
   const dialog = useRef(null);
   const toastTimer = useRef(null);
 
@@ -333,6 +341,9 @@ export default function Home() {
     let active = true;
     db.rpc("portal_card_design").then(({ data }) => {
       if (active && data) setCardDesign(normalizeCardDesign(data));
+    });
+    db.rpc("student_attendance_summary").then(({ data, error }) => {
+      if (active && !error && data) setStudentAttendance(data);
     });
     return () => {
       active = false;
@@ -937,6 +948,8 @@ export default function Home() {
                 {profile?.dsu_number && <span><small>DSU Number</small><strong>{profile.dsu_number}</strong></span>}
                 {profile?.batch && <span><small>Batch</small><strong>{profile.batch}</strong></span>}
                 {profile?.class_union && <span><small>Class union</small><strong>{profile.class_union}</strong></span>}
+                <span><small>Participated</small><strong>{studentAttendance.filter((r) => r.role_type === "participant").length}</strong></span>
+                <span><small>Audience</small><strong>{studentAttendance.filter((r) => r.role_type === "audience").length}</strong></span>
                 {profile?.username && <span><small>Username</small><strong>{profile.username}</strong></span>}
               </div>
             </div>
@@ -987,6 +1000,9 @@ export default function Home() {
             )}
             {adminSection === "results" && (
               <ProgrammeStandings db={db} role="admin" />
+            )}
+            {adminSection === "attendance" && (
+              <AttendanceReport db={db} onNotify={showToast} />
             )}
             {adminSection === "accounts" &&
               (db ? (
@@ -1056,6 +1072,51 @@ export default function Home() {
             </section>
             <section className="panel"><h2>Submitted programmes</h2><p>Open a record to see details, edit or delete it.</p><div className="list">{recordsForRole.filter((item) => item.kind === "activity").map((item) => <Item key={item.id} item={item} onClick={() => open({ type: "detail", item })} />)}{!recordsForRole.some((item) => item.kind === "activity") && <p className="empty">No submitted programmes yet.</p>}</div></section>
           </div>
+        ) : ["class", "wing"].includes(role) && portalSection === "conduct" ? (
+          <ConductProgramme
+            db={db}
+            bookings={recordsForRole}
+            onNotify={showToast}
+          />
+        ) : role === "student" && portalSection === "attendance" ? (
+          <section key="attendance" className="panel portal-membership-view" aria-labelledby="student-attendance-title">
+            <h2 id="student-attendance-title">Participation &amp; audience record</h2>
+            <p>Programmes you participated in or attended as audience.</p>
+            <div className="portal-metrics" style={{ marginTop: 14 }}>
+              <article className="portal-metric portal-metric-primary">
+                <span>Participated</span>
+                <strong>{studentAttendance.filter((r) => r.role_type === "participant").length}</strong>
+                <small>Programmes</small>
+              </article>
+              <article className="portal-metric">
+                <span>Audience</span>
+                <strong>{studentAttendance.filter((r) => r.role_type === "audience").length}</strong>
+                <small>Programmes</small>
+              </article>
+            </div>
+            {studentAttendance.length ? (
+              <div className="list" style={{ marginTop: 18 }}>
+                {studentAttendance.map((row) => (
+                  <div className="content-row" key={row.id}>
+                    <div>
+                      <strong>{row.programme_title}</strong>
+                      <p>
+                        {row.scheduled_on || row.created_at?.slice(0, 10)}
+                        {row.organizer_name ? ` · ${row.organizer_name}` : ""}
+                      </p>
+                    </div>
+                    <span>
+                      {row.role_type === "participant" ? "Participant" : "Audience"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="empty" style={{ marginTop: 16 }}>
+                No programme participation or audience records yet.
+              </p>
+            )}
+          </section>
         ) : role === "student" && portalSection === "membership" ? (
           <section key="membership" className="panel portal-membership-view" id="student-membership">
             <div className="portal-card-heading">
@@ -1122,7 +1183,17 @@ export default function Home() {
               ];
               return (
                 <>
-                  <CardPreview profile={studentProfile} design={cardDesign} />
+                  <div className="membership-card-row">
+                    <CardPreview profile={studentProfile} design={cardDesign} />
+                    <div className="membership-qr-card">
+                      <MemberQrCode
+                        value={`NUSHA-MEMBER:${studentProfile.member_number || userId || "Student"}`}
+                        size={136}
+                        label={`QR code for ${studentProfile.display_name}`}
+                      />
+                      <small>Scan at programmes for participation or audience</small>
+                    </div>
+                  </div>
                   <div className="student-membership-grid">
                     {membershipRows.map(([label, value]) => (
                       <div className="student-membership-item" key={label}>

@@ -50,6 +50,13 @@ export const adminGroups = [
         kinds: ["result"],
       },
       {
+        id: "attendance",
+        label: "Attendance",
+        description:
+          "Track student participation and audience counts and export PDF reports.",
+        icon: Users,
+      },
+      {
         id: "printing",
         label: "Print jobs",
         description: "See print requests and their current status.",
@@ -148,8 +155,10 @@ export function PortalNavigation({ className = "", role, kinds, section, onSelec
             <button type="button" aria-current={section === "overview" ? "page" : undefined} onClick={() => onSelect("overview")}><Icon size={17} /><span>Overview</span></button>
             {role === "printer" && <button type="button" aria-current={section === "catalog" ? "page" : undefined} onClick={() => onSelect("catalog")}><Printer size={17} /><span>Print items</span></button>}
             {role === "printer" && <button type="button" aria-current={section === "billing" ? "page" : undefined} onClick={() => onSelect("billing")}><Wallet size={17} /><span>Student bills</span></button>}
+            {(role === "class" || role === "wing") && <button type="button" aria-current={section === "conduct" ? "page" : undefined} onClick={() => onSelect("conduct")}><ClipboardCheck size={17} /><span>Conduct a programme</span></button>}
             {(role === "class" || role === "wing") && <button type="button" aria-current={section === "performance" ? "page" : undefined} onClick={() => onSelect("performance")}><Trophy size={17} /><span>Performance</span></button>}
             {role === "student" && <button type="button" aria-current={section === "membership" ? "page" : undefined} onClick={() => onSelect("membership")}><IdCard size={17} /><span>Membership</span></button>}
+            {role === "student" && <button type="button" aria-current={section === "attendance" ? "page" : undefined} onClick={() => onSelect("attendance")}><Users size={17} /><span>Participation</span></button>}
             <button type="button" aria-current={section === "tasks" ? "page" : undefined} onClick={() => onSelect("tasks")}><Inbox size={17} /><span>All tasks</span></button>
             {kinds.filter((kind) => kind !== "notice").map((kind) => {
               const labels = { due: "Dues", payment: "Payments", result: "Results", activity: "Monthly assessment", booking: "Bookings", print: "Print jobs", support: "Support", outreach: "Outreach" };

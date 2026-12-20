@@ -287,3 +287,128 @@ export async function downloadProgrammeReport(items, type) {
       : "nusha-programme-results.pdf",
   );
 }
+
+export async function downloadAttendanceReport(rows, filterLabel = "All records") {
+  const { jsPDF } = await import("jspdf");
+  const pdf = new jsPDF({ compress: true });
+  const canvas = document.createElement("canvas");
+  canvas.width = 1000;
+  canvas.height = 1414;
+  const ctx = canvas.getContext("2d");
+  let y;
+
+  const byStudent = new Map();
+  for (const row of rows) {
+    const key = row.student_id || row.admission || row.student_name;
+    const current = byStudent.get(key) || {
+      name: row.student_name,
+      admission: row.admission || "-",
+      className: row.class_name || "-",
+      participated: 0,
+      audience: 0,
+    };
+    if (row.role_type === "participant") current.participated++;
+    else current.audience++;
+    byStudent.set(key, current);
+  }
+  const summaryRows = [...byStudent.values()].sort((a, b) =>
+    a.name.localeCompare(b.name),
+  );
+
+  function begin(subtitle = "Student participation & audience report") {
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, 1000, 1414);
+    ctx.fillStyle = "#14274b";
+    ctx.font = "700 30px system-ui";
+    ctx.fillText("NUS’HA · Programme Attendance Report", 58, 86);
+    ctx.font = "18px system-ui";
+    ctx.fillStyle = "#445674";
+    ctx.fillText(`${subtitle} · Filter: ${filterLabel}`, 58, 120, 884);
+    y = 166;
+  }
+
+  function finish() {
+    pdf.addImage(canvas.toDataURL("image/jpeg", 0.9), "JPEG", 0, 0, 210, 297);
+  }
+
+  function nextPage(subtitle) {
+    finish();
+    pdf.addPage();
+    begin(subtitle);
+  }
+
+  begin("Student counts summary");
+  const totalPart = rows.filter((r) => r.role_type === "participant").length;
+  const totalAud = rows.filter((r) => r.role_type === "audience").length;
+  ctx.fillStyle = "#14274b";
+  ctx.font = "700 20px system-ui";
+  ctx.fillText(
+    `Total Participations: ${totalPart}   ·   Total Audience: ${totalAud}   ·   Students: ${summaryRows.length}`,
+    58,
+    y,
+    884,
+  );
+  y += 42;
+
+  if (!summaryRows.length) {
+    ctx.font = "18px system-ui";
+    ctx.fillText("No attendance records match this filter.", 58, y);
+  } else {
+    ctx.fillStyle = "#eef2f7";
+    ctx.fillRect(58, y - 22, 884, 34);
+    ctx.fillStyle = "#14274b";
+    ctx.font = "700 17px system-ui";
+    ctx.fillText("Student", 68, y);
+    ctx.fillText("Adm No", 380, y);
+    ctx.fillText("Class", 520, y);
+    ctx.fillText("Participated", 700, y);
+    ctx.fillText("Audience", 840, y);
+    y += 30;
+
+    ctx.font = "17px system-ui";
+    for (const item of summaryRows) {
+      if (y > 1320) nextPage("Student counts summary (cont.)");
+      ctx.fillStyle = "#14274b";
+      ctx.fillText(item.name, 68, y, 300);
+      ctx.fillText(item.admission, 380, y, 130);
+      ctx.fillText(item.className, 520, y, 170);
+      ctx.fillText(String(item.participated), 735, y);
+      ctx.fillText(String(item.audience), 865, y);
+      y += 28;
+    }
+  }
+
+  if (rows.length) {
+    nextPage("Detailed programme log");
+    ctx.font = "17px system-ui";
+    for (const row of rows) {
+      if (y > 1300) nextPage("Detailed programme log (cont.)");
+      const dateStr =
+        row.scheduled_on || (row.created_at ? row.created_at.slice(0, 10) : "");
+      const roleLabel =
+        row.role_type === "participant" ? "Participant" : "Audience";
+      ctx.fillStyle = "#14274b";
+      ctx.font = "700 18px system-ui";
+      ctx.fillText(
+        `${row.student_name} (${row.admission || "-"}) — ${roleLabel}`,
+        58,
+        y,
+        884,
+      );
+      ctx.font = "16px system-ui";
+      ctx.fillStyle = "#445674";
+      ctx.fillText(
+        [row.programme_title, dateStr, row.class_name, row.organizer_name]
+          .filter(Boolean)
+          .join(" · "),
+        58,
+        y + 24,
+        884,
+      );
+      y += 58;
+    }
+  }
+
+  finish();
+  pdf.save("nusha-attendance-report.pdf");
+}
