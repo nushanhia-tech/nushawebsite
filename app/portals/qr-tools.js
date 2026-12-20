@@ -206,10 +206,22 @@ export function MemberQrCode({ value, size = 128, label = "Membership QR Code" }
 
 export function QrScanner({ onScan, active = true }) {
   const videoRef = useRef(null);
-  const [supported, setSupported] = useState(true);
   const [cameraOn, setCameraOn] = useState(false);
   const [status, setStatus] = useState("");
   const lastScanRef = useRef({ value: "", time: 0 });
+
+  const emitScan = (rawValue) => {
+    const raw = String(rawValue || "").trim();
+    if (!raw) return;
+    const now = Date.now();
+    if (
+      raw !== lastScanRef.current.value ||
+      now - lastScanRef.current.time > 2500
+    ) {
+      lastScanRef.current = { value: raw, time: now };
+      onScan(raw);
+    }
+  };
 
   useEffect(() => {
     if (!active || !cameraOn) return;
@@ -218,41 +230,79 @@ export function QrScanner({ onScan, active = true }) {
     let rafId;
 
     async function start() {
-      if (typeof window === "undefined" || !("BarcodeDetector" in window)) {
-        setSupported(false);
+      if (
+        typeof navigator === "undefined" ||
+        !navigator.mediaDevices?.getUserMedia
+      ) {
         setCameraOn(false);
-        setStatus("Camera QR scanning requires Chrome/Edge/Android. Use the admission number input below.");
+        setStatus(
+          "Live camera requires HTTPS. Use Scan from photo or enter the admission number below.",
+        );
         return;
       }
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "environment" },
-        });
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: "environment" } },
+            audio: false,
+          });
+        } catch {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: false,
+          });
+        }
         if (cancelled) {
           stream.getTracks().forEach((t) => t.stop());
           return;
         }
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play();
+        const video = videoRef.current;
+        if (video) {
+          video.setAttribute("playsinline", "true");
+          video.muted = true;
+          video.srcObject = stream;
+          await video.play();
         }
-        const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
+
+        const nativeDetector =
+          typeof window !== "undefined" && "BarcodeDetector" in window
+            ? new window.BarcodeDetector({ formats: ["qr_code"] })
+            : null;
+        const jsQR = nativeDetector
+          ? null
+          : (await import("jsqr")).default;
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+
         setStatus("Point camera at student's Membership QR code…");
-        const scanLoop = async () => {
+        let lastFrameAt = 0;
+        const scanLoop = async (now) => {
           if (cancelled || !videoRef.current) return;
           try {
-            if (videoRef.current.readyState >= 2) {
-              const codes = await detector.detect(videoRef.current);
-              if (codes.length > 0 && codes[0].rawValue) {
-                const raw = codes[0].rawValue.trim();
-                const now = Date.now();
-                if (
-                  raw &&
-                  (raw !== lastScanRef.current.value ||
-                    now - lastScanRef.current.time > 2500)
-                ) {
-                  lastScanRef.current = { value: raw, time: now };
-                  onScan(raw);
+            if (videoRef.current.readyState >= 2 && now - lastFrameAt > 120) {
+              lastFrameAt = now;
+              if (nativeDetector) {
+                const codes = await nativeDetector.detect(videoRef.current);
+                if (codes.length > 0 && codes[0].rawValue) {
+                  emitScan(codes[0].rawValue);
+                }
+              } else if (jsQR && ctx) {
+                const vw = videoRef.current.videoWidth;
+                const vh = videoRef.current.videoHeight;
+                if (vw > 0 && vh > 0) {
+                  const scale = Math.min(1, 640 / Math.max(vw, vh));
+                  const cw = Math.max(1, Math.round(vw * scale));
+                  const ch = Math.max(1, Math.round(vh * scale));
+                  if (canvas.width !== cw || canvas.height !== ch) {
+                    canvas.width = cw;
+                    canvas.height = ch;
+                  }
+                  ctx.drawImage(videoRef.current, 0, 0, cw, ch);
+                  const imageData = ctx.getImageData(0, 0, cw, ch);
+                  const code = jsQR(imageData.data, cw, ch, {
+                    inversionAttempts: "dontInvert",
+                  });
+                  if (code?.data) emitScan(code.data);
                 }
               }
             }
@@ -264,7 +314,9 @@ export function QrScanner({ onScan, active = true }) {
         rafId = requestAnimationFrame(scanLoop);
       } catch (error) {
         console.error("[QR Camera Error]", error);
-        setStatus("Camera permission denied or unavailable. Enter admission number below.");
+        setStatus(
+          "Camera permission denied or unavailable. Use Scan from photo or enter admission number below.",
+        );
         setCameraOn(false);
       }
     }
@@ -277,22 +329,60 @@ export function QrScanner({ onScan, active = true }) {
     };
   }, [active, cameraOn, onScan]);
 
+  async function scanImageFile(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setStatus("Reading QR from image…");
+    try {
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, 1000 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close();
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const { default: jsQR } = await import("jsqr");
+      const code = jsQR(imageData.data, canvas.width, canvas.height);
+      if (code?.data) {
+        setStatus("QR code scanned.");
+        emitScan(code.data);
+      } else {
+        setStatus("No QR code found in that photo. Try again closer.");
+      }
+    } catch (error) {
+      console.error("[QR Photo Scan Failed]", error);
+      setStatus("Could not read QR code from photo.");
+    }
+  }
+
   return (
     <div className="qr-scanner-box">
       <div className="dialog-actions" style={{ marginTop: 0 }}>
-        {supported && (
-          <button
-            type="button"
-            className={cameraOn ? "secondary" : "primary"}
-            onClick={() => setCameraOn((prev) => !prev)}
-          >
-            {cameraOn ? "Stop QR camera" : "Open QR scanner"}
-          </button>
-        )}
+        <button
+          type="button"
+          className={cameraOn ? "secondary" : "primary"}
+          onClick={() => setCameraOn((prev) => !prev)}
+        >
+          {cameraOn ? "Stop QR camera" : "Open QR scanner"}
+        </button>
+        <label className="secondary" style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", padding: "9px 14px", borderRadius: 10 }}>
+          Scan from photo
+          <input
+            type="file"
+            accept="image/*"
+            capture="environment"
+            hidden
+            onChange={scanImageFile}
+          />
+        </label>
       </div>
       {cameraOn && (
         <video
           ref={videoRef}
+          autoPlay
           muted
           playsInline
           className="qr-scanner-video"
