@@ -55,10 +55,17 @@ export default function ConductProgramme({ db, bookings, onNotify }) {
         });
         if (error) throw error;
         const label = entryType === "participant" ? "Participant" : "Audience";
+        const extra = [
+          data.admission ? `Adm: ${data.admission}` : "",
+          data.dsu_number ? `DSU: ${data.dsu_number}` : "",
+          data.class_union || data.batch || "",
+        ]
+          .filter(Boolean)
+          .join(" · ");
         const text =
           data.status === "already_recorded"
-            ? `${data.student_name} (${data.admission}) is already added as ${label.toLowerCase()}.`
-            : `${label} added: ${data.student_name} (${data.admission}).`;
+            ? `${data.student_name}${extra ? ` (${extra})` : ""} is already added as ${label.toLowerCase()}.`
+            : `${label} added: ${data.student_name}${extra ? ` (${extra})` : ""}.`;
         setMessage(text);
         onNotify?.(text, "success");
         setAdmission("");
@@ -254,10 +261,20 @@ export default function ConductProgramme({ db, bookings, onNotify }) {
                   {(tab === "participant" ? participants : audience).map(
                     (row) => (
                       <div className="content-row" key={row.id}>
-                        <span>
+                        <div>
                           <strong>{row.student_name}</strong>
-                          {row.admission ? ` · ${row.admission}` : ""}
-                        </span>
+                          <p>
+                            {[
+                              row.admission ? `Adm: ${row.admission}` : "",
+                              row.dsu_number ? `DSU: ${row.dsu_number}` : "",
+                              row.batch,
+                              row.class_union,
+                              row.phone,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </p>
+                        </div>
                         <small>
                           {tab === "participant" ? "Participant" : "Audience"}
                         </small>
