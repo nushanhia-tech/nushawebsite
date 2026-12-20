@@ -1,4 +1,4 @@
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { authClient, portalResponse } from "../../../../lib/portal-auth";
 import { publicPages } from "../../../../lib/public-site";
 
@@ -33,6 +33,7 @@ export async function POST(request) {
     return portalResponse({ error: "Administrator access is required." }, 403);
   }
 
+  revalidateTag("public-site");
   revalidatePath("/", "layout");
   for (const page of publicPages) {
     revalidatePath("/" + page + ".php");

@@ -247,9 +247,7 @@ export default function Home() {
       setAssessment(error ? { enabled: false } : data);
     });
     load();
-    const onFocus = () => load();
     const onVisibility = () => { if (document.visibilityState === "visible") load(); };
-    window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVisibility);
     const channel = db
       .channel(`assessment-sync-${userId}`)
@@ -258,7 +256,6 @@ export default function Home() {
     const timer = window.setInterval(load, 30000);
     return () => {
       active = false;
-      window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisibility);
       db.removeChannel(channel);
       window.clearInterval(timer);
@@ -312,9 +309,7 @@ export default function Home() {
       if (initial) await refresh(controller.signal, result.data.role);
     }
     syncProfile(true);
-    const onFocus = () => syncProfile(false);
     const onVisibility = () => { if (document.visibilityState === "visible") syncProfile(false); };
-    window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVisibility);
     const channel = db
       .channel(`profile-sync-${userId}`)
@@ -323,7 +318,6 @@ export default function Home() {
     return () => {
       active = false;
       controller.abort();
-      window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisibility);
       db.removeChannel(channel);
     };
