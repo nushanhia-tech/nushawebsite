@@ -33,6 +33,9 @@ const numeric = {
   signatureTop: ["Signature top (%)", 0, 92, 1],
   signatureLeft: ["Signature left (%)", 0, 85, 1],
   signatureSize: ["Signature image size (px)", 10, 56, 1],
+  qrTop: ["QR top (%)", 0, 88, 1],
+  qrLeft: ["QR left (%)", 0, 88, 1],
+  qrSize: ["QR size (px)", 16, 80, 1],
 };
 
 const fieldNames = {
@@ -323,6 +326,14 @@ export default function CardDesigner({ db, onNotify }) {
                 onChange={(event) => set("headerEnabled", event.target.checked)}
               />
               Show header bar
+            </label>
+            <label className="confirmation">
+              <input
+                type="checkbox"
+                checked={design.qrEnabled !== false}
+                onChange={(event) => set("qrEnabled", event.target.checked)}
+              />
+              Show QR code on ID card
             </label>
             <label>
               Header title

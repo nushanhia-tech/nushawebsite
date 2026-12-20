@@ -953,6 +953,14 @@ export default function Home() {
                 {profile?.username && <span><small>Username</small><strong>{profile.username}</strong></span>}
               </div>
             </div>
+            <div className="membership-qr-card" style={{ marginLeft: "auto" }}>
+              <MemberQrCode
+                value={`NUSHA-MEMBER:${profile?.member_number || userId || "Student"}`}
+                size={96}
+                label={`QR code for ${name}`}
+              />
+              <small>Scan at programmes</small>
+            </div>
           </section>
         )}
 

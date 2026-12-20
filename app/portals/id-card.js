@@ -1,3 +1,5 @@
+import { encodeQrMatrix } from "./qr-tools";
+
 export const defaultCardFields = [
   { key: "member_number", label: "Adm No", visible: true },
   { key: "dsu_number", label: "DSU No", visible: true },
@@ -49,6 +51,10 @@ export const defaultCard = {
   signatureLeft: 70,
   signatureSize: 22,
   signatureColor: "#cbd5e1",
+  qrEnabled: true,
+  qrTop: 56,
+  qrLeft: 78,
+  qrSize: 38,
   fields: defaultCardFields,
 };
 
@@ -241,6 +247,34 @@ export function CardPreview({ profile, design: rawDesign = defaultCard }) {
           )}
         </div>
       )}
+
+      {design.qrEnabled !== false && (profile.member_number || profile.id) && (() => {
+        const qrMatrix = encodeQrMatrix(
+          `NUSHA-MEMBER:${profile.member_number || profile.id}`,
+        );
+        const n = qrMatrix.length;
+        return (
+          <svg
+            className="id-card-qr"
+            viewBox={`-1 -1 ${n + 2} ${n + 2}`}
+            style={{
+              ...box(design.qrTop, design.qrLeft),
+              width: unit(design.qrSize),
+              height: unit(design.qrSize),
+            }}
+            aria-label="Member QR Code"
+          >
+            <rect x={-1} y={-1} width={n + 2} height={n + 2} fill="#ffffff" />
+            {qrMatrix.map((row, r) =>
+              row.map((cell, c) =>
+                cell === 1 ? (
+                  <rect key={`${r}-${c}`} x={c} y={r} width={1} height={1} fill="#0b1c3c" />
+                ) : null,
+              ),
+            )}
+          </svg>
+        );
+      })()}
     </div>
   );
 }

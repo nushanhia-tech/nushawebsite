@@ -1903,6 +1903,11 @@ form .secondary {
   gap: 2px;
   line-height: 1.1;
 }
+.id-card-qr {
+  position: absolute;
+  border-radius: 4px;
+  background: #ffffff;
+}
 .id-card-signature img {
   object-fit: contain;
 }

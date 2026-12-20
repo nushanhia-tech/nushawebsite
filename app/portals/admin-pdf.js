@@ -3,6 +3,7 @@ import {
   normalizeCardDesign,
   visibleCardLines,
 } from "./id-card";
+import { encodeQrMatrix } from "./qr-tools";
 
 function loadImage(url) {
   if (!url) return Promise.resolve(null);
@@ -191,6 +192,26 @@ export async function downloadCards(
           ctx.fillStyle = design.signatureColor;
           ctx.fillText(design.signatureLabel, sx, sy, width - sx - 4);
         }
+      }
+
+      if (design.qrEnabled !== false && (profile.member_number || profile.id)) {
+        const matrix = encodeQrMatrix(
+          `NUSHA-MEMBER:${profile.member_number || profile.id}`,
+        );
+        const qSize = design.qrSize * scale;
+        const qx = (width * design.qrLeft) / 100;
+        const qy = (height * design.qrTop) / 100;
+        const pad = qSize / (matrix.length + 2);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(qx, qy, qSize, qSize);
+        ctx.fillStyle = "#0b1c3c";
+        matrix.forEach((row, r) => {
+          row.forEach((cell, c) => {
+            if (cell === 1) {
+              ctx.fillRect(qx + (c + 1) * pad, qy + (r + 1) * pad, pad, pad);
+            }
+          });
+        });
       }
 
       if (design.borderWidth > 0) {
