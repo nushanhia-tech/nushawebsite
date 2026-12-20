@@ -114,6 +114,7 @@ function details(input) {
   const phone = textField(input?.phone, 31);
   const batch = textField(input?.batch, 81);
   const class_union = textField(input?.classUnion, 81);
+  const dsu_number = textField(input?.dsuNumber, 81);
   if (
     !display_name ||
     display_name.length > 120 ||
@@ -123,6 +124,7 @@ function details(input) {
     phone.length > 30 ||
     batch.length > 80 ||
     class_union.length > 80 ||
+    dsu_number.length > 80 ||
     (date_of_birth && !/^\d{4}-\d{2}-\d{2}$/.test(date_of_birth)) ||
     (photo_url && (!/^https:\/\//i.test(photo_url) || photo_url.length > 500))
   )
@@ -137,6 +139,7 @@ function details(input) {
     phone: phone || null,
     batch: batch || null,
     class_union: class_union || null,
+    dsu_number: dsu_number || null,
   };
 }
 
@@ -190,6 +193,7 @@ export async function POST(request) {
             phone: profile.phone,
             batch: profile.batch,
             class_union: profile.class_union,
+            dsu_number: profile.dsu_number,
           }
         : { member_number: null };
     const basic = {

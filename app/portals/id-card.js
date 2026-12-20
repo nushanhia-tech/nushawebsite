@@ -1,5 +1,6 @@
 export const defaultCardFields = [
   { key: "member_number", label: "Adm No", visible: true },
+  { key: "dsu_number", label: "DSU No", visible: true },
   { key: "father_name", label: "Father", visible: true },
   { key: "date_of_birth", label: "DOB", visible: true },
   { key: "phone", label: "Phone", visible: true },

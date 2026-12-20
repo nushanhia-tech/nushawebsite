@@ -73,6 +73,14 @@ function StudentFields({ account = {} }) {
           maxLength={80}
         />
       </label>
+      <label>
+        DSU Number
+        <input
+          name="dsuNumber"
+          defaultValue={account.dsu_number || ""}
+          maxLength={80}
+        />
+      </label>
     </>
   );
 }
@@ -144,7 +152,7 @@ export default function Accounts({ db, activeId, onNotify }) {
     const form = event.currentTarget;
     const file = new FormData(form).get("csv");
     run(async () => {
-      const rows = await csvRows(file, [3, 9]);
+      const rows = await csvRows(file, [3, 9, 10]);
       const failures = [];
       let count = 0;
       for (const [
@@ -159,6 +167,7 @@ export default function Accounts({ db, activeId, onNotify }) {
           phone = "",
           batch = "",
           classUnion = "",
+          dsuNumber = "",
         ],
       ] of rows.entries()) {
         try {
@@ -174,6 +183,7 @@ export default function Accounts({ db, activeId, onNotify }) {
             phone,
             batch,
             classUnion,
+            dsuNumber,
           });
           count++;
         } catch (error) {
@@ -219,6 +229,7 @@ export default function Accounts({ db, activeId, onNotify }) {
       account.display_name,
       account.username,
       account.member_number,
+      account.dsu_number,
       account.role,
     ].some((value) => value?.toLowerCase().includes(term)),
   );
@@ -287,9 +298,10 @@ export default function Accounts({ db, activeId, onNotify }) {
         <summary>Bulk import student accounts</summary>
         <form onSubmit={importStudents}>
           <p>
-            CSV columns in order: Name, Admission number, Password (or 9 columns:
-            Name, Admission number, Password, Father name, Address, Birth date
-            YYYY-MM-DD, Phone number, Batch, Class union). Include a header row.
+            CSV columns in order: Name, Admission number, Password (or 9–10
+            columns: Name, Admission number, Password, Father name, Address,
+            Birth date YYYY-MM-DD, Phone number, Batch, Class union, DSU
+            Number). Include a header row.
           </p>
           <label>
             Student CSV

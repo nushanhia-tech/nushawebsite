@@ -37,6 +37,7 @@ const numeric = {
 
 const fieldNames = {
   member_number: "Admission number",
+  dsu_number: "DSU Number",
   father_name: "Father's name",
   date_of_birth: "Birth date",
   phone: "Phone number",
@@ -48,6 +49,7 @@ const fieldNames = {
 const sampleStudent = {
   display_name: "Sample Student",
   member_number: "NUS-0247",
+  dsu_number: "DSU-1024",
   father_name: "Abdul Rahman",
   date_of_birth: "2006-05-14",
   phone: "+91 98765 43210",

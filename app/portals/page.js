@@ -934,6 +934,7 @@ export default function Home() {
               <div className="student-detail-facts">
                 <span><small>Portal</small><strong>Student</strong></span>
                 <span><small>Admission number</small><strong>{profile?.member_number || "Not added yet"}</strong></span>
+                {profile?.dsu_number && <span><small>DSU Number</small><strong>{profile.dsu_number}</strong></span>}
                 {profile?.batch && <span><small>Batch</small><strong>{profile.batch}</strong></span>}
                 {profile?.class_union && <span><small>Class union</small><strong>{profile.class_union}</strong></span>}
                 {profile?.username && <span><small>Username</small><strong>{profile.username}</strong></span>}
@@ -1073,6 +1074,7 @@ export default function Home() {
                     const cardProfile = {
                       display_name: name,
                       member_number: profile?.member_number || (!db ? "NUS-0247" : "Student"),
+                      dsu_number: profile?.dsu_number || "",
                       father_name: profile?.father_name || "",
                       address: profile?.address || "",
                       date_of_birth: profile?.date_of_birth || "",
@@ -1098,6 +1100,7 @@ export default function Home() {
               const studentProfile = {
                 display_name: name,
                 member_number: profile?.member_number || (!db ? "NUS-0247" : "Student"),
+                dsu_number: profile?.dsu_number || (!db ? "DSU-1024" : ""),
                 father_name: profile?.father_name || (!db ? "Abdul Rahman" : ""),
                 address: profile?.address || (!db ? "Pattambi, Palakkad" : ""),
                 date_of_birth: profile?.date_of_birth || (!db ? "2006-05-14" : ""),
@@ -1108,6 +1111,7 @@ export default function Home() {
               };
               const membershipRows = [
                 ["Admission number", studentProfile.member_number],
+                ["DSU Number", studentProfile.dsu_number],
                 ["Name", studentProfile.display_name],
                 ["Father's name", studentProfile.father_name],
                 ["Birth date", formatCardFieldValue(studentProfile, "date_of_birth")],
