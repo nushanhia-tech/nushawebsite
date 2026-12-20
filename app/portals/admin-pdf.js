@@ -51,10 +51,13 @@ export async function downloadCards(
     loadImage(design.signature),
   ]);
   const pdf = new jsPDF({ compress: true });
+  const dpiFactor = profiles.length <= 5 ? 24 : 18;
   const canvas = document.createElement("canvas");
-  canvas.width = Math.round(design.width * 9);
-  canvas.height = Math.round(design.height * 9);
+  canvas.width = Math.round(design.width * dpiFactor);
+  canvas.height = Math.round(design.height * dpiFactor);
   const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
   const width = canvas.width;
   const height = canvas.height;
   const scale = width / (design.width * 3.78);
@@ -224,12 +227,14 @@ export async function downloadCards(
       ctx.restore();
 
       pdf.addImage(
-        canvas.toDataURL("image/jpeg", 0.9),
-        "JPEG",
+        canvas.toDataURL("image/png"),
+        "PNG",
         10 + (position % columns) * (design.width + 4),
         10 + Math.floor(position / columns) * (design.height + 4),
         design.width,
         design.height,
+        undefined,
+        "FAST",
       );
     });
   }
