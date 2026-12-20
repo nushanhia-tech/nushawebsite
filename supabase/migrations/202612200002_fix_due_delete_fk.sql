@@ -17,10 +17,10 @@ begin
 
   if operation = 'delete' and item.kind in ('activity','booking','due','notice','result','support','outreach') then
     if item.kind = 'due' then
-      delete from public.printer_bills where due_id = item_id;
-      delete from public.work_items where related_id = item_id and kind = 'payment';
+      delete from public.printer_bills where due_id = admin_manage_item.item_id;
+      delete from public.work_items where related_id = admin_manage_item.item_id and kind = 'payment';
     end if;
-    delete from public.work_items where id = item_id;
+    delete from public.work_items where id = admin_manage_item.item_id;
   elsif operation = 'mark_paid' and item.kind = 'due' and item.status = 'Pending' then
     update public.work_items set status = 'Paid' where id = item_id;
   elsif operation = 'edit' and item.kind = 'activity' then
