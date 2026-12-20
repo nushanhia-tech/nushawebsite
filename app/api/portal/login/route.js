@@ -51,11 +51,12 @@ export async function POST(request) {
 
   const { data: profile } = await db
     .from("profiles")
-    .select("role")
+    .select("role, active")
     .eq("id", data.user.id)
     .maybeSingle();
   if (
     !profile ||
+    profile.active === false ||
     !portalRoles.includes(profile.role) ||
     (role && role !== profile.role)
   ) {

@@ -12,11 +12,12 @@ const labels = {
   printer: "Printer",
 };
 
-export default function Accounts({ db, activeId }) {
+export default function Accounts({ db, activeId, onNotify }) {
   const [role, setRole] = useState("student");
   const [notice, setNotice] = useState("");
   const [directoryError, setDirectoryError] = useState("");
   const [accounts, setAccounts] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -27,7 +28,11 @@ export default function Accounts({ db, activeId }) {
       setAccounts(result.accounts);
       setDirectoryError("");
     } catch (error) {
+      console.error("[Accounts Directory Load Failed]", error);
       setDirectoryError(error.message);
+      onNotify?.(error.message || "Could not load accounts.", "error");
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -42,7 +47,9 @@ export default function Accounts({ db, activeId }) {
       await task();
       await refresh();
     } catch (error) {
+      console.error("[Accounts Action Failed]", error);
       setNotice(error.message);
+      onNotify?.(error.message || "Account update failed.", "error");
     } finally {
       setBusy(false);
     }
@@ -56,13 +63,14 @@ export default function Accounts({ db, activeId }) {
       const { account } = await adminAccountRequest(db, "POST", input);
       form.reset();
       setRole("student");
-      setNotice(
+      const text =
         "Account created. " +
-          account.username +
-          " can sign in to the " +
-          account.role +
-          " portal.",
-      );
+        account.username +
+        " can sign in to the " +
+        account.role +
+        " portal.";
+      setNotice(text);
+      onNotify?.(text, "success");
     });
   }
 
@@ -117,9 +125,10 @@ export default function Accounts({ db, activeId }) {
         ...fields,
       });
       setSelected(null);
-      setNotice(
-        operation === "password" ? "Password updated." : "Account updated.",
-      );
+      const text =
+        operation === "password" ? "Password updated." : "Account updated.";
+      setNotice(text);
+      onNotify?.(text, "success");
     });
   }
 
@@ -380,7 +389,8 @@ export default function Accounts({ db, activeId }) {
           narrow the list.
         </p>
       )}
-      {!matching.length && !directoryError && <p>No matching accounts.</p>}
+      {loading && <p role="status">Loading accounts…</p>}
+      {!loading && !matching.length && !directoryError && <p>No matching accounts.</p>}
     </section>
   );
 }

@@ -143,11 +143,20 @@ export default function Home() {
   const [view, setView] = useState("board");
   const [modal, setModal] = useState(null);
   const [notice, setNotice] = useState("");
+  const [toast, setToast] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [assessment, setAssessment] = useState(null);
   const [assessmentOwners, setAssessmentOwners] = useState([]);
   const dialog = useRef(null);
+  const toastTimer = useRef(null);
+
+  function showToast(text, type = "success") {
+    if (!text) return;
+    setToast({ text, type });
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 5000);
+  }
 
   async function refresh(signal, profileRole = profile?.role) {
     let query = db
@@ -232,10 +241,28 @@ export default function Home() {
   useEffect(() => {
     if (!db || !userId || !["class", "wing"].includes(profile?.role)) return;
     let active = true;
-    const load = () => db.rpc("assessment_status").then(({ data, error }) => { if (active) setAssessment(error ? { enabled: false } : data); });
+    const load = () => db.rpc("assessment_status").then(({ data, error }) => {
+      if (!active) return;
+      if (error) console.error("[Assessment Status Load Failed]", error);
+      setAssessment(error ? { enabled: false } : data);
+    });
     load();
+    const onFocus = () => load();
+    const onVisibility = () => { if (document.visibilityState === "visible") load(); };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    const channel = db
+      .channel(`assessment-sync-${userId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "site_content", filter: "section=eq.settings" }, load)
+      .subscribe();
     const timer = window.setInterval(load, 30000);
-    return () => { active = false; window.clearInterval(timer); };
+    return () => {
+      active = false;
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+      db.removeChannel(channel);
+      window.clearInterval(timer);
+    };
   }, [userId, profile?.role]);
   useEffect(() => {
     if (!db || profile?.role !== "admin" || adminSection !== "evaluations") return;
@@ -249,28 +276,56 @@ export default function Home() {
     const controller = new AbortController();
     setRecords([]);
     setRecordsLoading(true);
-    async function load() {
-      const result = await db
+    async function syncProfile(initial = false) {
+      let query = db
         .from("profiles")
         .select("*")
-        .eq("id", userId)
-        .abortSignal(controller.signal)
-        .single();
+        .eq("id", userId);
+      if (initial) query = query.abortSignal(controller.signal);
+      const result = await query.maybeSingle();
       if (!active) return;
-      if (result.error)
-        setNotice(
-          "Your account needs a portal role. Contact the union administrator.",
-        );
-      else {
-        setRole(result.data.role);
-        setProfile(result.data);
-        await refresh(controller.signal, result.data.role);
+      if (result.error || !result.data || result.data.active === false) {
+        if (result.error) console.error("[Profile Sync Error]", result.error);
+        const removed = result.data?.active === false || (!result.data && !result.error);
+        if (removed) {
+          await db.auth.signOut({ scope: "local" });
+          setProfile(null);
+          setRecords([]);
+          setNotice("Your portal access has been removed. Contact the union administrator.");
+        } else if (initial) {
+          setNotice("Your account needs a portal role. Contact the union administrator.");
+        }
+        return;
       }
+      setRole(result.data.role);
+      setProfile((prev) => {
+        if (prev && (prev.role !== result.data.role || prev.upload_access !== result.data.upload_access)) {
+          db.auth.refreshSession().catch(() => {});
+          if (["class", "wing"].includes(result.data.role)) {
+            db.rpc("assessment_status").then(({ data, error }) => {
+              if (active) setAssessment(error ? { enabled: false } : data);
+            });
+          }
+        }
+        return result.data;
+      });
+      if (initial) await refresh(controller.signal, result.data.role);
     }
-    load();
+    syncProfile(true);
+    const onFocus = () => syncProfile(false);
+    const onVisibility = () => { if (document.visibilityState === "visible") syncProfile(false); };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    const channel = db
+      .channel(`profile-sync-${userId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "profiles", filter: `id=eq.${userId}` }, () => syncProfile(false))
+      .subscribe();
     return () => {
       active = false;
       controller.abort();
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+      db.removeChannel(channel);
     };
   }, [userId]);
 
@@ -902,6 +957,7 @@ export default function Home() {
                 db={db}
                 refresh={refresh}
                 section={adminSection}
+                onNotify={showToast}
               />
             )}
             {(adminSection === "queue" || section.kinds) && (
@@ -932,7 +988,7 @@ export default function Home() {
             )}
             {adminSection === "accounts" &&
               (db ? (
-                <Accounts db={db} activeId={userId} />
+                <Accounts db={db} activeId={userId} onNotify={showToast} />
               ) : (
                 <p className="panel">
                   Account creation uses a connected Supabase project.
@@ -944,14 +1000,15 @@ export default function Home() {
                   key={adminSection}
                   db={db}
                   outreachOnly={adminSection === "outreach"}
+                  onNotify={showToast}
                 />
               ) : (
                 <p className="panel">
                   Website editing uses a connected Supabase project.
                 </p>
               ))}
-            {adminSection === "website" && db && <PageVisibility db={db} />}
-            {adminSection === "website" && db && <PublicTextEditor db={db} />}
+            {adminSection === "website" && db && <PageVisibility db={db} onNotify={showToast} />}
+            {adminSection === "website" && db && <PublicTextEditor db={db} onNotify={showToast} />}
             {adminSection === "cards" && <CardDesigner db={db} />}
           </div>
         ) : role === "printer" && portalSection === "billing" ? (
@@ -1548,6 +1605,21 @@ export default function Home() {
           </div>
         )}
       </dialog>
+      {toast && (
+        <div
+          className={`portal-toast portal-toast-${toast.type}`}
+          role={toast.type === "error" ? "alert" : "status"}
+        >
+          <span>{toast.text}</span>
+          <button
+            type="button"
+            aria-label="Dismiss notification"
+            onClick={() => setToast(null)}
+          >
+            <X size={16} />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

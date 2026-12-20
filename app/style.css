@@ -533,6 +533,38 @@ footer button,
   align-items: center;
   justify-content: space-between;
 }
+.portal-toast {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 60;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 12px 14px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: 0 12px 32px rgba(11, 28, 60, 0.16);
+}
+.portal-toast-success {
+  background: #0f6b47;
+  color: #ffffff;
+}
+.portal-toast-error {
+  background: #b91c1c;
+  color: #ffffff;
+}
+.portal-toast button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 4px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+}
 footer {
   display: flex;
   justify-content: space-between;

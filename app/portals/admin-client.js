@@ -7,12 +7,35 @@ export async function adminAccountRequest(db, method, body) {
       Authorization: "Bearer " + data.session.access_token,
       "Content-Type": "application/json",
     },
+    cache: "no-store",
     body: body ? JSON.stringify(body) : undefined,
   });
   const result = await response.json();
-  if (!response.ok)
+  if (!response.ok) {
+    console.error("[Admin Account Request Failed]", method, response.status, result);
     throw new Error(result.error || "The account request failed.");
+  }
   return result;
+}
+
+export async function revalidatePublicSite(db) {
+  if (!db) return;
+  try {
+    const { data } = await db.auth.getSession();
+    const token = data?.session?.access_token;
+    if (!token) return;
+    const response = await fetch("/api/portal/revalidate", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token },
+      cache: "no-store",
+    });
+    if (!response.ok) {
+      const result = await response.json().catch(() => ({}));
+      console.error("[Public Site Revalidation Failed]", response.status, result);
+    }
+  } catch (error) {
+    console.error("[Public Site Revalidation Error]", error);
+  }
 }
 
 export async function csvRows(file, columns, maxRows = 250) {

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
+import { revalidatePublicSite } from "./admin-client";
 
 const pages = { index: "Home", about: "About", events: "Events", calendar: "Event calendar", leadership: "Leadership", ranking: "Ranking", outreach: "Outreach", contact: "Contact" };
 
-export default function PublicTextEditor({ db }) {
+export default function PublicTextEditor({ db, onNotify }) {
   const [page, setPage] = useState("index");
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -19,8 +20,12 @@ export default function PublicTextEditor({ db }) {
     setLoading(true); setRows([]); setEdit(null); setMessage("");
     db.from("public_text_overrides").select("id,original,replacement").eq("page", page).order("id", { ascending: false }).then(({data,error}) => {
       if (!live) return;
-      if (error) setMessage("Text editor is unavailable. Apply the public text editor migration in Supabase.");
-      else setRows(data);
+      if (error) {
+        console.error("[PublicTextEditor Load Failed]", page, error);
+        const text = "Text editor is unavailable. Apply the public text editor migration in Supabase.";
+        setMessage(text);
+        onNotify?.(text, "error");
+      } else setRows(data);
       setLoading(false);
     });
     return () => { live = false; };
@@ -33,13 +38,33 @@ export default function PublicTextEditor({ db }) {
       const request = edit ? db.from("public_text_overrides").update({ original: values.original.trim(), replacement: values.replacement }).eq("id", edit.id) : db.from("public_text_overrides").upsert({ page, original: values.original.trim(), replacement: values.replacement }, { onConflict: "page,original" });
       const { error } = await request;
       if (error) throw error;
-      event.target.reset(); setEdit(null); await refresh(page); setMessage("Saved. The public site may take a few minutes to refresh.");
-    } catch(error) { setMessage(error.message); } finally { setBusy(false); }
+      event.target.reset(); setEdit(null); await refresh(page);
+      await revalidatePublicSite(db);
+      const text = "Saved and live on the public website.";
+      setMessage(text);
+      onNotify?.(text, "success");
+    } catch(error) {
+      console.error("[PublicTextEditor Save Failed]", page, error);
+      setMessage(error.message);
+      onNotify?.(error.message || "Could not save text override.", "error");
+    } finally { setBusy(false); }
   }
   async function remove(id) {
     if (!window.confirm("Restore the original text?")) return;
     setBusy(true); setMessage("");
-    try { const { error } = await db.from("public_text_overrides").delete().eq("id",id); if (error) throw error; setEdit(null); await refresh(page); setMessage("Original text restored."); } catch(error) { setMessage(error.message); } finally { setBusy(false); }
+    try {
+      const { error } = await db.from("public_text_overrides").delete().eq("id",id);
+      if (error) throw error;
+      setEdit(null); await refresh(page);
+      await revalidatePublicSite(db);
+      const text = "Original text restored.";
+      setMessage(text);
+      onNotify?.(text, "success");
+    } catch(error) {
+      console.error("[PublicTextEditor Remove Failed]", id, error);
+      setMessage(error.message);
+      onNotify?.(error.message || "Could not restore text.", "error");
+    } finally { setBusy(false); }
   }
   return <section className="panel site-content"><h2>Edit website text</h2><p>Choose a page and enter the exact original text shown on the website, then enter the replacement. Text inside separate formatting elements must be edited separately.</p>
     <label>Page<select value={page} onChange={(event) => setPage(event.target.value)}>{Object.entries(pages).map(([key,label]) => <option key={key} value={key}>{label}</option>)}</select></label>

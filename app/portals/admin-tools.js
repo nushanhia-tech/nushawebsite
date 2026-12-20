@@ -3,18 +3,31 @@
 import { useEffect, useState } from "react";
 import { csvRows } from "./admin-client";
 
-export default function AdminTools({ db, refresh, section }) {
+export default function AdminTools({ db, refresh, section, onNotify }) {
   const [uploads, setUploads] = useState(null);
+  const [loading, setLoading] = useState(Boolean(db && (section === "submissions" || section === "evaluations")));
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [assessmentMonth, setAssessmentMonth] = useState("");
 
   useEffect(() => {
     let live = true;
-    if (db && (section === "submissions" || section === "evaluations"))
+    if (db && (section === "submissions" || section === "evaluations")) {
+      setLoading(true);
       db.rpc("assessment_status").then(({ data, error }) => {
-        if (live && !error) { setUploads(data.enabled); setAssessmentMonth(data.month || ""); }
+        if (!live) return;
+        setLoading(false);
+        if (error) {
+          console.error("[AdminTools assessment_status Failed]", error);
+          const text = error.message || "Could not load submission access settings.";
+          setNotice(text);
+          onNotify?.(text, "error");
+        } else {
+          setUploads(data.enabled);
+          setAssessmentMonth(data.month || "");
+        }
       });
+    }
     return () => {
       live = false;
     };
@@ -26,7 +39,9 @@ export default function AdminTools({ db, refresh, section }) {
     try {
       await action();
     } catch (error) {
+      console.error("[AdminTools Action Failed]", section, error);
       setNotice(error.message);
+      onNotify?.(error.message || "Action failed.", "error");
     } finally {
       setBusy(false);
     }
@@ -63,7 +78,9 @@ export default function AdminTools({ db, refresh, section }) {
       const { data, error } = await db.rpc("admin_assign_dues", { entries });
       if (error) throw error;
       form.reset();
-      setNotice(data + (data === 1 ? " fee assigned." : " fees assigned."));
+      const text = data + (data === 1 ? " fee assigned." : " fees assigned.");
+      setNotice(text);
+      onNotify?.(text, "success");
       await refresh();
     });
   }
@@ -137,11 +154,13 @@ export default function AdminTools({ db, refresh, section }) {
           {(section === "submissions" || section === "evaluations") && (
             <>
               <p>
-                {uploads === null
-                  ? "Submission setting unavailable. Apply the Admin Tools migration."
-                  : uploads
-                    ? "Submissions are open."
-                    : "Submissions are closed."}
+                {loading
+                  ? "Loading submission settings…"
+                  : uploads === null
+                    ? "Submission setting unavailable. Apply the Admin Tools migration."
+                    : uploads
+                      ? "Submissions are open."
+                      : "Submissions are closed."}
               </p>
               <label>Assessment month <input type="month" value={assessmentMonth} onChange={(event) => setAssessmentMonth(event.target.value)} /></label>
               {uploads !== null && (
@@ -156,14 +175,16 @@ export default function AdminTools({ db, refresh, section }) {
                       });
                       if (error) throw error;
                       setUploads(!uploads);
-                      setNotice("Submission access updated.");
+                      const text = "Submission access updated.";
+                      setNotice(text);
+                      onNotify?.(text, "success");
                     })
                   }
                 >
-                  {uploads ? "Close submissions" : "Open submissions"}
+                  {busy ? "Saving…" : uploads ? "Close submissions" : "Open submissions"}
                 </button>
               )}
-              {uploads && <button className="secondary" disabled={busy || !assessmentMonth} onClick={() => run(async () => { const { error } = await db.rpc("set_assessment_window", { month_value: assessmentMonth, is_open: true }); if (error) throw error; setNotice("Assessment month updated."); })}>Update open month</button>}
+              {uploads && <button className="secondary" disabled={busy || !assessmentMonth} onClick={() => run(async () => { const { error } = await db.rpc("set_assessment_window", { month_value: assessmentMonth, is_open: true }); if (error) throw error; const text = "Assessment month updated."; setNotice(text); onNotify?.(text, "success"); })}>{busy ? "Saving…" : "Update open month"}</button>}
             </>
           )}
         </>

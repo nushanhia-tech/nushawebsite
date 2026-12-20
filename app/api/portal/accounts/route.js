@@ -248,14 +248,26 @@ export async function PATCH(request) {
           );
         patch = { upload_access: input.enabled };
         break;
-      case "access":
+      case "access": {
         if (typeof input.enabled !== "boolean" || actor.id === target.id)
           return portalResponse(
             { error: "You cannot remove your own access." },
             400,
           );
+        const { error: authBanError } = await db.auth.admin.updateUserById(
+          target.id,
+          { ban_duration: input.enabled ? "none" : "876000h" },
+        );
+        if (authBanError) {
+          console.error("Supabase Auth access update failed", authBanError);
+          return portalResponse(
+            { error: "Could not update authentication access." },
+            503,
+          );
+        }
         patch = { active: input.enabled };
         break;
+      }
       case "password": {
         if (!validPassword(input.password))
           return portalResponse(

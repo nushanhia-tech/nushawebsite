@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { revalidatePublicSite } from "./admin-client";
 import PhotoUpload from "./photo-upload";
 
 const fields = {
@@ -31,7 +32,7 @@ const fields = {
   ],
 };
 
-export default function SiteContent({ db, outreachOnly = false }) {
+export default function SiteContent({ db, outreachOnly = false, onNotify }) {
   const [rows, setRows] = useState([]);
   const [section, setSection] = useState(outreachOnly ? "settings" : "events");
   const [draft, setDraft] = useState(null);
@@ -49,8 +50,11 @@ export default function SiteContent({ db, outreachOnly = false }) {
     const { data, error } = await request;
     if (signal?.aborted) return;
     setLoading(false);
-    if (error) setMessage(error.message);
-    else setRows(data);
+    if (error) {
+      console.error("[SiteContent Load Failed]", section, error);
+      setMessage(error.message);
+      onNotify?.(error.message || "Could not load website content.", "error");
+    } else setRows(data);
   }
 
   useEffect(() => {
@@ -66,10 +70,14 @@ export default function SiteContent({ db, outreachOnly = false }) {
       const { error } = await operation;
       if (error) throw error;
       setDraft(null);
+      await revalidatePublicSite(db);
       setMessage(success);
+      onNotify?.(success, "success");
       await refresh();
     } catch (error) {
+      console.error("[SiteContent Save Failed]", section, error);
       setMessage(error.message);
+      onNotify?.(error.message || "Could not save website content.", "error");
     } finally {
       setBusy(false);
     }
